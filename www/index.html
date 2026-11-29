@@ -716,7 +716,8 @@ async function getWorker(st){
     workerPath: abs("vendor/tesseract/worker.min.js"),
     corePath: abs("vendor/tesseract/core"),
     langPath: abs("vendor/tesseract/lang"),
-    gzip: true,
+    // Android's asset packer stores *.gz files unpacked and drops the .gz suffix
+    gzip: !(isNative && typeof Cap.getPlatform==="function" && Cap.getPlatform()==="android"),
     logger: m => { if (scanBusy && m.status==="recognizing text") st.textContent = `Seite wird gelesen … ${Math.round((m.progress||0)*100)} %`; }
   });
   return ocrWorker;
