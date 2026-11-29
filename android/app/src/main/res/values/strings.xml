@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Kladde</string>
+    <string name="title_activity_main">Kladde</string>
+    <string name="package_name">io.github.melihakbulut221.kladde</string>
+    <string name="custom_url_scheme">io.github.melihakbulut221.kladde</string>
+</resources>
