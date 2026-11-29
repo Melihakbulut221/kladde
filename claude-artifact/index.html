@@ -1,0 +1,909 @@
+<title>Kladde Wochenplaner</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Source+Sans+3:wght@400;600;700&display=swap">
+<style>
+/* Layout: a hardcover band on top, then the open pocket diary — one week on two lined pages (Mo–Mi | Do–So + Notizen). Phones get one page per screen, swipe for weeks. */
+:root{
+  --desk:#e4e8ee; --paper:#fdfdfb; --line:#d4dfef; --rand:#e8b9b9;
+  --ink:#1f3d99; --text:#1c2230; --muted:#5d6676; --red:#c0262b;
+  --cover:#1d2a38; --cover-fg:#edf1f6; --cover-muted:#9fb0c3;
+  --hi:#fff09a; --hi-fg:#3b3300; --ok:#2c7a4c; --edge:#c4cbd7; --chip:#eef2f8;
+  --f-display:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;
+  --f-body:"Source Sans 3","Segoe UI",system-ui,sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+  --lh:1.65rem;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --desk:#10141a; --paper:#1a1f28; --line:#2a3649; --rand:#5a2f33;
+  --ink:#93b2ff; --text:#e5e9ef; --muted:#98a1b1; --red:#ff6f6f;
+  --cover:#0b0f15; --cover-fg:#e9eef5; --cover-muted:#8496ab;
+  --hi:#5b5113; --hi-fg:#fff6c4; --ok:#6fcf97; --edge:#2b3341; --chip:#232a36; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --desk:#10141a; --paper:#1a1f28; --line:#2a3649; --rand:#5a2f33;
+  --ink:#93b2ff; --text:#e5e9ef; --muted:#98a1b1; --red:#ff6f6f;
+  --cover:#0b0f15; --cover-fg:#e9eef5; --cover-muted:#8496ab;
+  --hi:#5b5113; --hi-fg:#fff6c4; --ok:#6fcf97; --edge:#2b3341; --chip:#232a36; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--desk);color:var(--text);font:400 16px/1.45 var(--f-body);-webkit-text-size-adjust:100%}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.wrap{max-width:1220px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+
+/* Cover band */
+.cover{background:var(--cover);color:var(--cover-fg);position:relative;overflow:hidden;
+  margin-top:calc(-1 * env(safe-area-inset-top,0px));padding-top:env(safe-area-inset-top,0px)}
+.cover::after{content:"";position:absolute;top:0;bottom:0;right:clamp(28px,7vw,90px);width:14px;background:linear-gradient(90deg,#00000055,#ffffff14 40%,#00000044);opacity:.8}
+.cover .wrap{padding-block:18px 16px;display:flex;flex-wrap:wrap;gap:10px 24px;align-items:flex-end;position:relative;z-index:1}
+.brand{font:700 clamp(2rem,6vw,2.8rem)/.9 var(--f-display);letter-spacing:.14em;text-transform:uppercase;margin:0}
+.tag{color:var(--cover-muted);font-size:.95rem;margin:0;max-width:38ch}
+.steps{display:flex;flex-wrap:wrap;gap:6px 18px;margin:0 0 0 auto;padding:0;list-style:none;counter-reset:s;font-size:.9rem;color:var(--cover-muted);margin-right:clamp(40px,9vw,120px)}
+.steps li{counter-increment:s}
+.steps li::before{content:counter(s);display:inline-grid;place-items:center;width:1.35em;height:1.35em;border:1px solid var(--cover-muted);border-radius:50%;margin-right:6px;font:600 .8em var(--f-mono)}
+
+/* Toolbar */
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--desk);border-bottom:1px solid var(--edge)}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--desk)}
+.bar .wrap{padding-block:10px;display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}
+.nav{display:flex;align-items:center;gap:4px}
+.kw{font:700 1.5rem/1 var(--f-display);letter-spacing:.04em;min-width:5.2ch;text-align:center}
+.range{color:var(--muted);font-size:.95rem;margin-right:6px}
+.btn{border:1px solid var(--edge);background:var(--paper);border-radius:8px;min-height:40px;padding:0 12px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.btn:hover{border-color:var(--ink)}
+.btn.icon{width:40px;padding:0;justify-content:center;font-size:1.2rem}
+.btn.primary{background:var(--ink);border-color:var(--ink);color:var(--paper);font-weight:600}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
+.seg{display:inline-flex;border:1px solid var(--edge);border-radius:8px;overflow:hidden}
+.seg button{border:0;background:var(--paper);min-height:38px;padding:0 12px}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--paper);font-weight:600}
+.grow{flex:1 1 0}
+select.btn{padding-right:8px}
+.quick{display:flex;gap:8px;flex:1 1 100%;align-items:center}
+.quick input{flex:1 1 0;min-width:0;min-height:44px;border:1px solid var(--edge);border-radius:8px;background:var(--paper);padding:0 12px}
+.preview{font-size:.85rem;color:var(--muted);flex:1 1 100%;min-height:1.2em;font-family:var(--f-mono)}
+
+/* Spread */
+main .wrap{padding-block:16px 40px}
+.notice{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;background:var(--paper);border:1px dashed var(--edge);border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:.95rem}
+.notice b{font-weight:600}
+.spread{display:grid;grid-template-columns:1fr 1fr;position:relative;filter:drop-shadow(0 6px 14px #0000001f)}
+.spread::before{content:"";position:absolute;top:-10px;left:calc(50% + 26px);width:12px;height:min(46%,320px);background:var(--red);clip-path:polygon(0 0,100% 0,100% 100%,50% 88%,0 100%);z-index:2;opacity:.85}
+.page{background:var(--paper);min-width:0;display:flex;flex-direction:column}
+.page.l{border-radius:10px 2px 2px 10px;background-image:linear-gradient(90deg,transparent calc(100% - 18px),#0000000d)}
+.page.r{border-radius:2px 10px 10px 2px;background-image:linear-gradient(90deg,#00000012,transparent 18px)}
+.phead{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;padding:14px 18px 8px;border-bottom:2px solid var(--text)}
+.month{font:700 1.7rem/1 var(--f-display);letter-spacing:.03em;text-transform:uppercase}
+.month small{font:500 1rem var(--f-display);color:var(--muted);letter-spacing:.08em;margin-left:6px}
+.bigkw{font:700 1.7rem/1 var(--f-display)}
+.bigkw small{font-size:.9rem;color:var(--muted);font-weight:500;letter-spacing:.1em;margin-right:4px}
+.days{display:grid;flex:1}
+.page.l .days{grid-template-rows:repeat(3,minmax(11rem,1fr))}
+.page.r .days{grid-template-columns:1fr 1fr;grid-template-rows:minmax(11rem,1fr) minmax(11rem,1fr) minmax(9.5rem,1fr) auto}
+.page.r .day.wide{grid-column:1 / -1}
+.day{border-bottom:1px solid var(--edge);padding:6px 14px 10px;min-width:0;position:relative;
+  background-image:repeating-linear-gradient(to bottom,transparent 0 calc(var(--lh) - 1px),var(--line) calc(var(--lh) - 1px) var(--lh));background-position:0 2.4rem}
+.day.so{border-left:1px solid var(--edge)}
+.dhead{display:flex;align-items:baseline;gap:8px;height:2.2rem}
+.dnum{font:700 1.75rem/1 var(--f-display);font-variant-numeric:tabular-nums}
+.dname{font:600 .95rem var(--f-display);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.dhol{font-size:.8rem;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1}
+.day.red .dnum,.day.red .dname,.day.red .dhol.frei{color:var(--red)}
+.day.today .dnum{background:var(--ink);color:var(--paper);border-radius:6px;padding:2px 6px}
+.add{margin-left:auto;border:0;background:none;color:var(--muted);font-size:1.4rem;width:36px;height:36px;border-radius:50%;line-height:1}
+.add:hover{background:var(--chip);color:var(--ink)}
+.entries{list-style:none;margin:0;padding:0}
+.entry{display:flex;gap:8px;align-items:center;min-height:var(--lh);line-height:1.25;color:var(--ink);cursor:pointer;border-radius:4px}
+.entry:hover .t{text-decoration:underline;text-decoration-color:var(--line)}
+.entry .tm{font:500 .82rem var(--f-mono);color:var(--muted);font-variant-numeric:tabular-nums;flex:0 0 auto;min-width:3.4rem}
+.entry .t{min-width:0;overflow-wrap:anywhere}
+.entry.done .t{text-decoration:line-through;color:var(--muted)}
+.entry.notiz .t{font-style:italic}
+.entry.unsicher .t{background:var(--hi);color:var(--hi-fg);padding:0 3px;border-radius:2px}
+.entry.demo{opacity:.62}
+.pill{font:600 .68rem/1 var(--f-body);letter-spacing:.06em;text-transform:uppercase;border:1px solid currentColor;border-radius:4px;padding:3px 4px;flex:0 0 auto;color:var(--muted)}
+.pill.geb{color:var(--red)}
+.chk{flex:0 0 auto;width:20px;height:20px;border:1.5px solid var(--ink);border-radius:4px;background:none;padding:0;display:grid;place-items:center;font-size:.8rem;line-height:1;color:var(--ink)}
+.notes{grid-column:1 / -1;padding:8px 14px 14px;border-top:2px solid var(--text)}
+.notes label{font:600 .95rem var(--f-display);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.notes textarea{width:100%;min-height:calc(var(--lh) * 4);border:0;resize:vertical;background:transparent;line-height:var(--lh);padding:0;color:var(--ink);
+  background-image:repeating-linear-gradient(to bottom,transparent 0 calc(var(--lh) - 1px),var(--line) calc(var(--lh) - 1px) var(--lh))}
+.mini{font:400 .72rem/1 var(--f-mono);border-collapse:collapse;font-variant-numeric:tabular-nums}
+.mini th{font-weight:500;color:var(--muted);padding:2px 3px}
+.mini td{text-align:right;padding:2px 3px;cursor:pointer;border-radius:3px}
+.mini td.kwc{color:var(--muted);border-right:1px solid var(--edge);cursor:default}
+.mini td.o{color:var(--muted);opacity:.45}
+.mini td.red{color:var(--red)}
+.mini tr.cur td{background:var(--chip)}
+.mini td.td{outline:1.5px solid var(--ink)}
+
+/* Overview */
+.over{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.card{background:var(--paper);border-radius:10px;padding:14px 16px;min-width:0;border:1px solid var(--edge)}
+.card h2{font:700 1.3rem var(--f-display);letter-spacing:.06em;text-transform:uppercase;margin:0 0 8px}
+.card h3{font:600 .9rem var(--f-display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:12px 0 2px}
+.card .empty{color:var(--muted);font-size:.95rem}
+.late{color:var(--red);font-size:.8rem;font-weight:600}
+
+/* Dialogs */
+dialog{border:0;border-radius:14px;padding:0;background:var(--paper);color:var(--text);width:min(720px,calc(100vw - 24px));max-height:calc(100dvh - 24px);box-shadow:0 20px 60px #0006}
+dialog::backdrop{background:#0b0f1599}
+.dlg{padding:18px 20px 20px;display:grid;gap:14px}
+.dlg h2{font:700 1.5rem var(--f-display);letter-spacing:.05em;text-transform:uppercase;margin:0}
+.dlg p{margin:0;color:var(--muted);font-size:.95rem;max-width:65ch}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
+.fld{display:grid;gap:4px;min-width:0;flex:1 1 140px}
+.fld span{font-size:.8rem;color:var(--muted);font-weight:600}
+.fld input,.fld select,.fld textarea{border:1px solid var(--edge);border-radius:8px;background:var(--paper);min-height:42px;padding:6px 10px;width:100%}
+.fld textarea{min-height:9rem;font-family:var(--f-mono);font-size:.85rem}
+.ck{display:flex;gap:8px;align-items:center;min-height:42px}
+.ck input{width:20px;height:20px}
+.dfoot{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+.dfoot .left{margin-right:auto}
+.btn.danger{color:var(--red);border-color:var(--red)}
+.thumbs{display:flex;gap:8px;flex-wrap:wrap}
+.thumbs img{width:84px;height:110px;object-fit:cover;border-radius:6px;border:1px solid var(--edge)}
+.status{font-size:.95rem;min-height:1.4em}
+.status.err{color:var(--red)}
+.tblwrap{overflow-x:auto;border:1px solid var(--edge);border-radius:8px;max-height:46dvh}
+.rev{border-collapse:collapse;width:100%;min-width:640px;font-size:.9rem}
+.rev th{position:sticky;top:0;background:var(--chip);text-align:left;font-weight:600;padding:6px;font-size:.8rem}
+.rev td{padding:4px 6px;border-top:1px solid var(--edge);vertical-align:middle}
+.rev input,.rev select{border:1px solid var(--edge);border-radius:6px;background:var(--paper);min-height:36px;padding:2px 6px;width:100%}
+.rev tr.u td{background:var(--hi);color:var(--hi-fg)}
+.rev tr.dup td{opacity:.55}
+.rev .w-date{width:9.5rem}.rev .w-time{width:6rem}.rev .w-kind{width:8rem}
+.tabs{display:flex;gap:6px}
+.exp{display:grid;gap:12px}
+.exp section{border:1px solid var(--edge);border-radius:10px;padding:12px 14px;display:grid;gap:8px}
+.exp h3{margin:0;font:700 1.1rem var(--f-display);letter-spacing:.06em;text-transform:uppercase}
+.exp ol{margin:0;padding-left:1.2em;color:var(--muted);font-size:.92rem}
+.foot{color:var(--muted);font-size:.85rem;display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:18px}
+.toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--cover);color:var(--cover-fg);padding:10px 16px;border-radius:10px;font-size:.95rem;z-index:20;max-width:calc(100vw - 32px)}
+
+@media (max-width:900px){
+  .spread{grid-template-columns:1fr;gap:14px;filter:none}
+  .spread::before{display:none}
+  .page.l,.page.r{border-radius:10px;background-image:none}
+  .over{grid-template-columns:1fr}
+  .steps{margin-left:0}
+}
+@media (max-width:560px){
+  .page.r .days{grid-template-columns:1fr}
+  .day.so{border-left:0}
+  .page.l .days{grid-template-rows:none}
+  .day{min-height:9rem}
+  .range{display:none}
+  .bar .hide-s{display:none}
+  .bar{position:static}
+  .steps{display:none}
+  .phead{padding:12px 14px 8px}
+}
+@media (prefers-reduced-motion:no-preference){.day{transition:background-color .2s}}
+</style>
+
+<header class="cover">
+  <div class="wrap">
+    <h1 class="brand">Kladde</h1>
+    <p class="tag">Ihr Taschenkalender, digital. Seiten abfotografieren, prüfen, fertig. Danach weiter in Apple Kalender oder Google Kalender.</p>
+    <ol class="steps" aria-label="So geht der Umstieg">
+      <li>Seite fotografieren</li><li>Einträge prüfen</li><li>Weiterplanen oder exportieren</li>
+    </ol>
+  </div>
+</header>
+
+<div class="bar">
+  <div class="wrap">
+    <div class="nav">
+      <button class="btn icon" id="prev" aria-label="Vorige Woche">‹</button>
+      <div class="kw" id="kwLabel">KW</div>
+      <button class="btn icon" id="next" aria-label="Nächste Woche">›</button>
+    </div>
+    <span class="range" id="rangeLabel"></span>
+    <button class="btn" id="todayBtn">Heute</button>
+    <div class="seg" role="group" aria-label="Ansicht">
+      <button id="vWeek" aria-pressed="true">Woche</button>
+      <button id="vList" aria-pressed="false">Übersicht</button>
+    </div>
+    <span class="grow"></span>
+    <select class="btn hide-s" id="land" aria-label="Bundesland für Feiertage"></select>
+    <button class="btn primary" id="scanBtn">Seite scannen</button>
+    <button class="btn" id="expBtn">Export &amp; App</button>
+    <form class="quick" id="quick" autocomplete="off">
+      <input id="qIn" placeholder="Neuer Eintrag, z. B. „Fr 15 Uhr Zahnarzt“, „Geb. Oma 3.2.“, „! Steuer abgeben“" aria-label="Neuer Eintrag">
+      <button class="btn" type="submit">Eintragen</button>
+    </form>
+    <div class="preview" id="qPrev" aria-live="polite"></div>
+  </div>
+</div>
+
+<main>
+  <div class="wrap">
+    <div id="notice"></div>
+    <div id="view"></div>
+    <div class="foot">
+      <span id="storeLabel">Lade Ihre Einträge …</span>
+      <span>Feiertage: <span id="landLabel"></span></span>
+      <span>Tipp: ← → wechseln die Woche, auf dem Handy wischen.</span>
+    </div>
+  </div>
+</main>
+
+<dialog id="edDlg"><form class="dlg" id="edForm" method="dialog">
+  <h2 id="edTitle">Eintrag</h2>
+  <label class="fld"><span>Was</span><input id="edT" required maxlength="300"></label>
+  <div class="row">
+    <label class="fld"><span>Datum</span><input id="edD" type="date" required></label>
+    <label class="fld"><span>Von</span><input id="edS" type="time"></label>
+    <label class="fld"><span>Bis</span><input id="edE" type="time"></label>
+  </div>
+  <div class="row">
+    <label class="fld"><span>Art</span><select id="edK">
+      <option value="termin">Termin</option><option value="aufgabe">Aufgabe</option>
+      <option value="geburtstag">Geburtstag</option><option value="notiz">Notiz</option></select></label>
+    <label class="ck"><input type="checkbox" id="edY"> jedes Jahr</label>
+    <label class="ck"><input type="checkbox" id="edDone"> erledigt</label>
+  </div>
+  <div class="dfoot">
+    <button type="button" class="btn danger left" id="edDel">Löschen</button>
+    <button type="button" class="btn" id="edCancel">Abbrechen</button>
+    <button type="submit" class="btn primary" id="edSave">Speichern</button>
+  </div>
+</form></dialog>
+
+<dialog id="scDlg"><div class="dlg">
+  <h2>Seite scannen</h2>
+  <p>Fotografieren Sie eine Wochen-, Tages- oder Monatsseite Ihres Papierkalenders. Claude liest die Einträge aus, Sie prüfen sie, dann landen sie hier. Das Foto wird nur zum Auslesen gesendet und nicht gespeichert.</p>
+  <div class="tabs seg" role="group" aria-label="Quelle">
+    <button id="tFoto" aria-pressed="true">Foto</button>
+    <button id="tText" aria-pressed="false">Text abtippen</button>
+  </div>
+  <div id="paneFoto" class="row">
+    <label class="btn" for="camIn">Foto aufnehmen</label>
+    <input id="camIn" type="file" accept="image/*" capture="environment" hidden>
+    <label class="btn" for="fileIn">Bilder wählen</label>
+    <input id="fileIn" type="file" accept="image/*" multiple hidden>
+    <div class="thumbs" id="thumbs"></div>
+  </div>
+  <label id="paneText" class="fld" hidden><span>Einträge, eine pro Zeile (auch aus Notizen-App kopiert)</span>
+    <textarea id="scText" placeholder="Mo 9.00 Zahnarzt&#10;Di Elternabend 19 Uhr&#10;Mi  Auto TÜV!!&#10;Geb. Tante Inge"></textarea></label>
+  <div class="row">
+    <label class="fld"><span>Ungefähres Datum der Seite</span><input id="scHint" type="date"></label>
+    <button class="btn primary" id="scGo">Auslesen</button>
+    <button class="btn" id="scStop" hidden>Stopp</button>
+  </div>
+  <div class="status" id="scStatus" aria-live="polite"></div>
+  <div id="scReview"></div>
+  <div class="dfoot">
+    <button class="btn" id="scClose">Schließen</button>
+    <button class="btn primary" id="scTake" hidden>Übernehmen</button>
+  </div>
+</div></dialog>
+
+<dialog id="exDlg"><div class="dlg">
+  <h2>Export &amp; App</h2>
+  <div class="exp">
+    <section>
+      <h3>iPhone &amp; iPad: Apple Kalender</h3>
+      <ol><li>„Paket speichern“ tippen und in „Dateien“ sichern.</li><li>In „Dateien“ die ZIP antippen, sie entpackt sich.</li><li><b>kladde.ics</b> antippen, dann „Alle hinzufügen“.</li></ol>
+      <div class="row"><button class="btn primary" data-save="zip">Paket speichern (.zip)</button><button class="btn" data-copy="ics">ICS-Text kopieren</button></div>
+    </section>
+    <section>
+      <h3>Android &amp; Google Kalender</h3>
+      <ol><li>„CSV speichern“ tippen.</li><li>calendar.google.com im Browser öffnen, „Einstellungen“, „Importieren &amp; exportieren“.</li><li>Datei wählen, importieren. Die Termine erscheinen auch in der Kalender-App auf dem Handy.</li></ol>
+      <div class="row"><button class="btn primary" data-save="csv">CSV speichern</button><button class="btn" data-save="zip">Paket mit .ics speichern</button></div>
+    </section>
+    <section>
+      <h3>Kladde als App aufs Handy</h3>
+      <ol><li>iPhone (Safari): Teilen-Symbol, dann „Zum Home-Bildschirm“.</li><li>Android (Chrome): Menü ⋮, dann „Zum Startbildschirm hinzufügen“.</li><li>In der Claude-App: Seite öffnen, Ihre Einträge sind dieselben wie am Computer.</li></ol>
+    </section>
+    <section>
+      <h3>Sicherung</h3>
+      <div class="row"><button class="btn" data-save="json">Sicherung speichern (.json)</button>
+        <label class="btn" for="impIn">Sicherung laden</label><input id="impIn" type="file" accept=".json,application/json" hidden></div>
+    </section>
+    <textarea id="exTxt" readonly hidden aria-label="Exporttext" style="width:100%;min-height:8rem;font:400 .8rem var(--f-mono);border:1px solid var(--edge);border-radius:8px;background:var(--paper);padding:8px"></textarea>
+    <div class="status" id="exStatus" aria-live="polite"></div>
+  </div>
+  <div class="dfoot"><button class="btn" id="exClose">Schließen</button></div>
+</div></dialog>
+
+<div class="toast" id="toast" hidden></div>
+
+<script>
+(() => {
+"use strict";
+/* ---------- helpers ---------- */
+const $ = s => document.querySelector(s);
+function h(tag, props, ...kids){
+  const e = document.createElement(tag);
+  for (const [k,v] of Object.entries(props||{})){
+    if (v==null || v===false) continue;
+    if (k==="class") e.className=v;
+    else if (k==="text") e.textContent=v;
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else e.setAttribute(k, v===true ? "" : v);
+  }
+  for (const c of kids.flat()){ if (c==null||c===false) continue; e.append(c instanceof Node ? c : document.createTextNode(String(c))); }
+  return e;
+}
+const ls = {
+  get(k, d){ try{ const v = localStorage.getItem(k); return v==null ? d : JSON.parse(v); }catch{ return d; } },
+  set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch{} }
+};
+let toastT;
+function toast(msg){ const t=$("#toast"); t.textContent=msg; t.hidden=false; clearTimeout(toastT); toastT=setTimeout(()=>t.hidden=true, 3200); }
+
+/* ---------- dates ---------- */
+const pad = n => String(n).padStart(2,"0");
+const ymd = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const fromYmd = s => { const [y,m,d] = s.split("-").map(Number); return new Date(y, m-1, d); };
+const addDays = (d,n) => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate()+n); return x; };
+const mondayOf = d => addDays(d, -((d.getDay()+6)%7));
+const TAGE = ["Montag","Dienstag","Mittwoch","Donnerstag","Freitag","Samstag","Sonntag"];
+const TK = ["Mo","Di","Mi","Do","Fr","Sa","So"];
+const MON = ["Januar","Februar","März","April","Mai","Juni","Juli","August","September","Oktober","November","Dezember"];
+const fmt = d => `${d.getDate()}.${d.getMonth()+1}.`;
+const fmtY = d => `${pad(d.getDate())}.${pad(d.getMonth()+1)}.${d.getFullYear()}`;
+function isoWeek(d){
+  const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  const wd = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - wd);
+  const y = t.getUTCFullYear();
+  return { w: Math.ceil(((t - Date.UTC(y,0,1)) / 864e5 + 1) / 7), y };
+}
+const today = () => { const n = new Date(); return new Date(n.getFullYear(), n.getMonth(), n.getDate()); };
+
+/* ---------- Feiertage ---------- */
+const LAENDER = [["DE","Nur bundesweite"],["BW","Baden-Württemberg"],["BY","Bayern"],["BE","Berlin"],["BB","Brandenburg"],["HB","Bremen"],["HH","Hamburg"],["HE","Hessen"],["MV","Mecklenburg-Vorpommern"],["NI","Niedersachsen"],["NW","Nordrhein-Westfalen"],["RP","Rheinland-Pfalz"],["SL","Saarland"],["SN","Sachsen"],["ST","Sachsen-Anhalt"],["SH","Schleswig-Holstein"],["TH","Thüringen"]];
+function easter(y){
+  const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),
+  hh=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-hh-k)%7,m=Math.floor((a+11*hh+22*l)/451),
+  mo=Math.floor((hh+l-7*m+114)/31),da=((hh+l-7*m+114)%31)+1;
+  return new Date(y, mo-1, da);
+}
+const holCache = new Map();
+function holidays(y, land){
+  const key = y+land; if (holCache.has(key)) return holCache.get(key);
+  const m = new Map(); const E = easter(y);
+  const add = (d, name, frei, only) => { if (only && !only.includes(land)) return; const k = ymd(d); if (!m.has(k) || frei) m.set(k, {name, frei}); };
+  const D = (mo,da) => new Date(y, mo-1, da);
+  const lastSun = mo => { const d = new Date(y, mo, 0); return addDays(d, -d.getDay()); };
+  const adv4 = addDays(D(12,24), -D(12,24).getDay()), adv1 = addDays(adv4, -21);
+  // nicht arbeitsfreie Tage, wie im gedruckten Kalender
+  add(D(2,14),"Valentinstag",false); add(addDays(E,-48),"Rosenmontag",false); add(addDays(E,-46),"Aschermittwoch",false);
+  add(lastSun(3),"Beginn der Sommerzeit",false); add(addDays(E,-3),"Gründonnerstag",false); add(E,"Ostersonntag",false);
+  const may1 = D(5,1); add(addDays(may1, ((7-may1.getDay())%7)+7),"Muttertag",false);
+  add(addDays(E,49),"Pfingstsonntag",false); add(lastSun(10),"Ende der Sommerzeit",false);
+  add(addDays(adv1,-14),"Volkstrauertag",false); add(addDays(adv1,-7),"Totensonntag",false);
+  add(adv1,"1. Advent",false); add(addDays(adv1,7),"2. Advent",false); add(addDays(adv1,14),"3. Advent",false); add(adv4,"4. Advent",false);
+  add(D(12,6),"Nikolaus",false); add(D(12,24),"Heiligabend",false); add(D(12,31),"Silvester",false);
+  // gesetzliche Feiertage
+  add(D(1,1),"Neujahr",true); add(addDays(E,-2),"Karfreitag",true); add(addDays(E,1),"Ostermontag",true);
+  add(D(5,1),"Tag der Arbeit",true); add(addDays(E,39),"Christi Himmelfahrt",true); add(addDays(E,50),"Pfingstmontag",true);
+  add(D(10,3),"Tag der Deutschen Einheit",true); add(D(12,25),"1. Weihnachtstag",true); add(D(12,26),"2. Weihnachtstag",true);
+  add(D(1,6),"Heilige Drei Könige",true,["BW","BY","ST"]);
+  add(D(3,8),"Internationaler Frauentag",true,["BE","MV"]);
+  add(addDays(E,60),"Fronleichnam",true,["BW","BY","HE","NW","RP","SL"]);
+  add(D(8,15),"Mariä Himmelfahrt",true,["SL"]); add(D(8,15),"Mariä Himmelfahrt (teilw.)",false,["BY"]);
+  add(D(9,20),"Weltkindertag",true,["TH"]);
+  add(D(10,31),"Reformationstag",true,["BB","HB","HH","MV","NI","SN","ST","SH","TH"]);
+  add(D(11,1),"Allerheiligen",true,["BW","BY","NW","RP","SL"]);
+  let bb = D(11,22); while (bb.getDay()!==3) bb = addDays(bb,-1); add(bb,"Buß- und Bettag",true,["SN"]);
+  holCache.set(key, m); return m;
+}
+const holOf = d => holidays(d.getFullYear(), state.land).get(ymd(d));
+
+/* ---------- state ---------- */
+const KINDS = {termin:"Termin", aufgabe:"Aufgabe", geburtstag:"Geburtstag", notiz:"Notiz"};
+const state = {
+  entries: new Map(), weekStart: mondayOf(today()), view: "woche",
+  land: ls.get("kladde.land","DE"), loaded:false, storage:"none", demoOff: ls.get("kladde.demoOff", false)
+};
+if (!LAENDER.some(l => l[0]===state.land)) state.land = "DE";
+const newId = () => "e" + Date.now().toString(36) + Math.random().toString(36).slice(2,8);
+
+function clean(e){
+  const kind = KINDS[e.kind] || e.kind==="wochennotiz" ? e.kind : "termin";
+  const tm = v => (typeof v==="string" && /^\d{2}:\d{2}$/.test(v)) ? v : "";
+  return { id: String(e.id), date: String(e.date).slice(0,10), time: tm(e.time), end: tm(e.end),
+    title: String(e.title||"").slice(0,300), kind, done: !!e.done, yearly: !!e.yearly, unsicher: !!e.unsicher,
+    source: e.source==="scan" ? "scan" : "manuell", updated: Date.now() };
+}
+
+/* ---------- storage: private db area, else this browser ---------- */
+const store = {
+  col: null,
+  async init(){
+    const useCap = n => (window.claude && typeof window.claude.use==="function") ? window.claude.use(n).catch(()=>null) : Promise.resolve(null);
+    const [db, user] = await Promise.all([useCap("db"), useCap("user")]);
+    const uid = user ? await user.id().catch(()=>null) : null;
+    if (db && uid){
+      try{
+        this.col = db.collection(`data/users/${uid}/eintraege`);
+        const timer = setTimeout(() => { if (!state.loaded){ $("#storeLabel").textContent = "Ihre Einträge sind gerade nicht erreichbar. Neue Einträge werden gespeichert, sobald die Verbindung steht."; } }, 10000);
+        this.col.onSnapshot(snap => {
+          if (!snap.metadata.fromCache) clearTimeout(timer);
+          state.entries = new Map(snap.docs.map(d => [d.id, {...d.data(), id:d.id}]));
+          state.storage = "db"; state.loaded = true; render();
+        }, err => { clearTimeout(timer); console.warn(err); this.col=null; this.local(); });
+        return;
+      }catch(e){ console.warn(e); this.col = null; }
+    }
+    this.local();
+  },
+  local(){
+    const arr = ls.get("kladde.entries", []);
+    state.entries = new Map((Array.isArray(arr)?arr:[]).filter(e=>e&&e.id&&e.date).map(e => [e.id, e]));
+    state.storage = "local"; state.loaded = true; render();
+  },
+  saveLocal(){ if (state.storage==="local") ls.set("kladde.entries", [...state.entries.values()]); },
+  async put(list){
+    list = list.map(clean);
+    for (const e of list) state.entries.set(e.id, e);
+    this.saveLocal(); render();
+    if (this.col){
+      for (let i=0;i<list.length;i+=10){
+        await Promise.all(list.slice(i,i+10).map(e => { const {id, ...body} = e; return this.col.doc(id).set(body); }))
+          .catch(err => { console.warn(err); toast(err && err.code==="permission_denied" ? "Speichern nicht erlaubt: Sie können diese Seite nur ansehen." : "Speichern fehlgeschlagen. Bitte erneut versuchen."); });
+      }
+    }
+  },
+  async del(id){
+    state.entries.delete(id); this.saveLocal(); render();
+    if (this.col) await this.col.doc(id).delete().catch(err => { console.warn(err); toast("Löschen fehlgeschlagen."); });
+  }
+};
+
+/* ---------- demo week ---------- */
+function demoEntries(){
+  const m = state.weekStart, d = i => ymd(addDays(m,i));
+  return [
+    {date:d(0),time:"08:30",title:"Zahnarzt Dr. Weber",kind:"termin"},
+    {date:d(0),time:"",title:"Müll rausstellen (gelbe Tonne)",kind:"aufgabe",done:true},
+    {date:d(1),time:"19:00",title:"Elternabend Klasse 4b",kind:"termin"},
+    {date:d(2),time:"",title:"Kfz-Versicherung kündigen",kind:"aufgabe"},
+    {date:d(3),time:"15:00",end:"16:00",title:"Physiotherapie",kind:"termin"},
+    {date:d(4),time:"",title:"Oma Gisela",kind:"geburtstag",yearly:true},
+    {date:d(4),time:"18:00",title:"Stammtisch Bürgerverein",kind:"termin",unsicher:true},
+    {date:d(5),time:"10:00",title:"Wochenmarkt, Blumen holen",kind:"termin"},
+    {date:d(6),time:"15:00",title:"Kaffee bei Müllers",kind:"termin"}
+  ].map((e,i) => ({id:"demo"+i, end:"", done:false, yearly:false, unsicher:false, ...e, demo:true}));
+}
+const realEntries = () => [...state.entries.values()].filter(e => e.kind!=="wochennotiz");
+const showDemo = () => state.loaded && !state.demoOff && realEntries().length===0;
+
+function entriesOn(ds, pool){
+  const md = ds.slice(5);
+  const order = {geburtstag:0, termin:2, notiz:3, aufgabe:4};
+  return pool.filter(e => e.kind!=="wochennotiz" && (e.date===ds || (e.yearly && e.date.slice(5)===md && e.date<=ds)))
+    .sort((a,b) => (order[a.kind]-order[b.kind]) || ((a.time?1:0)-(b.time?1:0)) || a.time.localeCompare(b.time) || a.title.localeCompare(b.title,"de"));
+}
+
+/* ---------- quick entry parser (German shorthand) ---------- */
+const WD = {mo:0,montag:0,di:1,dienstag:1,mi:2,mittwoch:2,do:3,donnerstag:3,fr:4,freitag:4,sa:5,samstag:5,sonnabend:5,so:6,sonntag:6};
+function parseQuick(input){
+  let s = " " + input.replace(/\s+/g," ").trim() + " ";
+  let date=null, time="", end="", kind="termin", yearly=false, done=false;
+  const take = (re, fn) => { const m = s.match(re); if (m){ if (fn(m)!==false) s = s.replace(m[0], " "); return true; } return false; };
+  take(/^\s*(aufgabe:|todo:|to-do:|!+|\[\s?\])\s*/i, () => { kind="aufgabe"; });
+  take(/\s!+\s*$/, () => { kind="aufgabe"; });
+  take(/(^|\s)(geburtstag(\s+von)?|geb\.?)(?=[\s:])/i, () => { kind="geburtstag"; yearly=true; });
+  take(/(^|\s)(jährlich|jedes jahr)(?=\s)/i, () => { yearly=true; });
+  take(/(^|\s)notiz:/i, () => { kind="notiz"; });
+  // date
+  take(/(^|\s)(\d{1,2})\.(\d{1,2})\.(\d{2,4})?(?=[\s,])/, m => {
+    const d=+m[2], mo=+m[3]; if (d<1||d>31||mo<1||mo>12) return false;
+    let y = m[4] ? +m[4] : state.weekStart.getFullYear(); if (y<100) y += 2000;
+    let dt = new Date(y, mo-1, d); if (dt.getMonth()!==mo-1) return false;
+    if (!m[4] && dt < addDays(state.weekStart,-60)) dt = new Date(y+1, mo-1, d);
+    date = dt;
+  }) ||
+  take(/(^|\s)(heute|morgen|übermorgen)(?=[\s,])/i, m => { date = addDays(today(), {heute:0,morgen:1,"übermorgen":2}[m[2].toLowerCase()]); }) ||
+  take(/^\s*(montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonnabend|sonntag|mo|di|mi|do|fr|sa|so)\.?(?=[\s,])/i, m => { date = addDays(state.weekStart, WD[m[1].toLowerCase()]); });
+  // time
+  const hm = (H,M) => (+H<24 && +(M||0)<60) ? `${pad(+H)}:${pad(+(M||0))}` : null;
+  take(/(^|\s)(um\s+|ab\s+|von\s+)?(\d{1,2})(?:[:.](\d{2}))?\s*(?:uhr|h)?\s*(?:-|–|bis)\s*(\d{1,2})(?:[:.](\d{2}))?\s*(?:uhr|h)?(?=[\s,])/i, m => {
+    const a=hm(m[3],m[4]), b=hm(m[5],m[6]); if (!a||!b) return false; time=a; end=b; }) ||
+  take(/(^|\s)(um\s+|ab\s+)?(\d{1,2})[:.](\d{2})\s*(?:uhr|h)?(?=[\s,])/i, m => { const a=hm(m[3],m[4]); if(!a) return false; time=a; }) ||
+  take(/(^|\s)(um\s+|ab\s+)?(\d{1,2})\s*(?:uhr|h)(?=[\s,])/i, m => { const a=hm(m[3],0); if(!a) return false; time=a; });
+  if (!date){ const t=today(); date = (t>=state.weekStart && t<addDays(state.weekStart,7)) ? t : state.weekStart; }
+  let title = s.replace(/\s+/g," ").trim().replace(/^[,:\-–]+\s*|\s*[,:\-–]+$/g,"").replace(/^(um|am|ab)\s+|\s+(um|am|ab)$/gi,"").trim();
+  return { date: ymd(date), time, end, title, kind, yearly, done };
+}
+function describe(p){
+  const d = fromYmd(p.date);
+  return `→ ${TK[(d.getDay()+6)%7]} ${fmt(d)} · ${p.time ? p.time + (p.end ? "–"+p.end : "") : "ganztägig"} · ${KINDS[p.kind]}${p.yearly?" · jährlich":""} · ${p.title || "(Text fehlt)"}`;
+}
+
+/* ---------- rendering ---------- */
+function entryLi(e){
+  const cls = ["entry", e.kind, e.done&&"done", e.unsicher&&"unsicher", e.demo&&"demo"].filter(Boolean).join(" ");
+  const li = h("li", {class:cls, tabindex:"0", role:"button", "aria-label": `${e.title}${e.time?", "+e.time:""}`});
+  if (e.kind==="aufgabe"){
+    li.append(h("button",{class:"chk", type:"button", "aria-label": e.done?"Als offen markieren":"Als erledigt markieren",
+      onclick: ev => { ev.stopPropagation(); if (e.demo) return demoHint(); store.put([{...e, done:!e.done}]); }}, e.done ? "✓" : ""));
+  } else {
+    li.append(h("span",{class:"tm"}, e.time ? e.time + (e.end ? "–"+e.end : "") : ""));
+  }
+  if (e.kind==="geburtstag") li.append(h("span",{class:"pill geb"},"Geb."));
+  li.append(h("span",{class:"t"}, e.title));
+  if (e.demo) li.append(h("span",{class:"pill"},"Beispiel"));
+  const open = () => e.demo ? demoHint() : openEditor(e);
+  li.addEventListener("click", open);
+  li.addEventListener("keydown", ev => { if (ev.key==="Enter"||ev.key===" "){ ev.preventDefault(); open(); } });
+  return li;
+}
+function demoHint(){ toast("Das ist ein Beispiel. Sobald Sie etwas eintragen oder scannen, verschwinden die Beispiele."); }
+
+function dayBox(d, pool, extra){
+  const ds = ymd(d), hol = holOf(d), wd = (d.getDay()+6)%7;
+  const isRed = wd===6 || (hol && hol.frei);
+  const box = h("section", {class:["day", isRed&&"red", ds===ymd(today())&&"today", extra].filter(Boolean).join(" "), "aria-label": `${TAGE[wd]}, ${fmtY(d)}`});
+  box.append(h("div",{class:"dhead"},
+    h("span",{class:"dnum"}, d.getDate()),
+    h("span",{class:"dname"}, TK[wd]),
+    h("span",{class:"dhol"+(hol&&hol.frei?" frei":""), title: hol ? hol.name : null}, hol ? hol.name : ""),
+    h("button",{class:"add", type:"button", "aria-label":`Eintrag am ${TAGE[wd]} hinzufügen`, onclick: () => openEditor({date:ds})}, "+")));
+  box.append(h("ul",{class:"entries"}, entriesOn(ds, pool).map(entryLi)));
+  return box;
+}
+
+function miniMonth(ref){
+  const y = ref.getFullYear(), mo = ref.getMonth();
+  const first = new Date(y, mo, 1); let start = mondayOf(first);
+  const tbl = h("table",{class:"mini", "aria-label":`${MON[mo]} ${y}`});
+  tbl.append(h("tr",{}, h("th",{},"KW"), TK.map(t => h("th",{}, t.slice(0,2)))));
+  const curK = ymd(state.weekStart), td = ymd(today());
+  for (let r=0; r<6; r++){
+    const ws = addDays(start, r*7); if (r>3 && ws.getMonth()!==mo) break;
+    const tr = h("tr",{class: ymd(ws)===curK ? "cur" : null}, h("td",{class:"kwc"}, isoWeek(ws).w));
+    for (let i=0;i<7;i++){
+      const d = addDays(ws,i), hol = holOf(d);
+      tr.append(h("td",{class:[d.getMonth()!==mo&&"o", (i===6||(hol&&hol.frei))&&"red", ymd(d)===td&&"td"].filter(Boolean).join(" ")||null,
+        title: hol ? hol.name : null, onclick: () => { state.weekStart = mondayOf(d); render(); }}, d.getDate()));
+    }
+    tbl.append(tr);
+  }
+  return tbl;
+}
+
+function weekNoteDoc(){ const {w,y} = isoWeek(addDays(state.weekStart,3)); return `notiz-${y}-W${pad(w)}`; }
+
+function renderWeek(){
+  const m = state.weekStart, thu = addDays(m,3), {w,y} = isoWeek(thu);
+  const pool = showDemo() ? demoEntries() : [...state.entries.values()];
+  const monthName = m.getMonth()===addDays(m,6).getMonth() ? MON[m.getMonth()] : `${MON[m.getMonth()]} / ${MON[addDays(m,6).getMonth()]}`;
+  const left = h("div",{class:"page l"},
+    h("div",{class:"phead"}, h("div",{class:"month"}, monthName, h("small",{}, thu.getFullYear())), h("div",{class:"bigkw"}, h("small",{},"KW"), w)),
+    h("div",{class:"days"}, [0,1,2].map(i => dayBox(addDays(m,i), pool))));
+  const noteId = weekNoteDoc(), note = state.entries.get(noteId);
+  const ta = h("textarea",{id:"weekNote", "aria-label":"Notizen dieser Woche", placeholder:"Notizen zur Woche …"});
+  ta.value = note ? note.title : "";
+  ta.addEventListener("change", () => {
+    const v = ta.value.trim();
+    if (!v && note) store.del(noteId);
+    else if (v && (!note || note.title!==v)) store.put([{id:noteId, date:ymd(m), title:v.slice(0,300), kind:"wochennotiz"}]);
+  });
+  const right = h("div",{class:"page r"},
+    h("div",{class:"phead"}, miniMonth(thu), h("div",{class:"bigkw"}, h("small",{},"KW"), w, h("small",{style:"margin-left:6px"}, y))),
+    h("div",{class:"days"}, dayBox(addDays(m,3), pool, "wide"), dayBox(addDays(m,4), pool, "wide"),
+      dayBox(addDays(m,5), pool), dayBox(addDays(m,6), pool, "so"),
+      h("div",{class:"notes"}, h("label",{for:"weekNote"},"Notizen"), ta)));
+  return h("div",{class:"spread"}, left, right);
+}
+
+function overItem(e, d, showDate){
+  const li = entryLi(e);
+  if (showDate){ const tm = li.querySelector(".tm"); const lab = `${TK[(d.getDay()+6)%7]} ${fmt(d)}`; if (tm) tm.textContent = lab; else li.insertBefore(h("span",{class:"tm"},lab), li.children[1]); }
+  return li;
+}
+function renderList(){
+  const t = today(), pool = showDemo() ? demoEntries() : [...state.entries.values()];
+  const up = h("div",{class:"card"}, h("h2",{},"Nächste 14 Tage"));
+  let any = false;
+  for (let i=0;i<14;i++){
+    const d = addDays(t,i), list = entriesOn(ymd(d), pool); const hol = holOf(d);
+    if (!list.length && !(hol&&hol.frei)) continue; any = true;
+    up.append(h("h3",{style: (d.getDay()===0||(hol&&hol.frei)) ? "color:var(--red)" : null}, `${i===0?"Heute":i===1?"Morgen":TAGE[(d.getDay()+6)%7]}, ${fmt(d)}${hol&&hol.frei?" · "+hol.name:""}`));
+    up.append(h("ul",{class:"entries"}, list.map(entryLi)));
+  }
+  if (!any) up.append(h("p",{class:"empty"},"Nichts geplant."));
+  const todo = pool.filter(e => e.kind==="aufgabe" && !e.done).sort((a,b)=>a.date.localeCompare(b.date));
+  const tc = h("div",{class:"card"}, h("h2",{},"Offene Aufgaben"));
+  if (!todo.length) tc.append(h("p",{class:"empty"},"Alles erledigt."));
+  tc.append(h("ul",{class:"entries"}, todo.map(e => { const d=fromYmd(e.date); const li = overItem(e,d,false);
+    li.append(h("span",{class: d<t ? "late" : "tm"}, d<t ? `überfällig seit ${fmt(d)}` : fmt(d))); return li; })));
+  const geb = pool.filter(e => e.kind==="geburtstag").map(e => {
+    const o = fromYmd(e.date); let n = new Date(t.getFullYear(), o.getMonth(), o.getDate()); if (n<t) n = new Date(t.getFullYear()+1, o.getMonth(), o.getDate());
+    return {e, n}; }).sort((a,b)=>a.n-b.n);
+  const gc = h("div",{class:"card"}, h("h2",{},"Geburtstage"));
+  if (!geb.length) gc.append(h("p",{class:"empty"},"Noch keine Geburtstage. Tipp: „Geb. Name 3.2.“ eintragen."));
+  gc.append(h("ul",{class:"entries"}, geb.map(({e,n}) => overItem(e,n,true))));
+  return h("div",{class:"over"}, up, tc, gc);
+}
+
+function render(){
+  const m = state.weekStart, {w} = isoWeek(addDays(m,3)), s = addDays(m,6);
+  $("#kwLabel").textContent = `KW ${w}`;
+  $("#rangeLabel").textContent = `${fmt(m)}–${fmt(s)} ${s.getFullYear()}`;
+  $("#vWeek").setAttribute("aria-pressed", state.view==="woche"); $("#vList").setAttribute("aria-pressed", state.view==="liste");
+  $("#landLabel").textContent = LAENDER.find(l=>l[0]===state.land)[1];
+  $("#storeLabel").textContent = !state.loaded ? "Lade Ihre Einträge …" :
+    state.storage==="db" ? `${realEntries().length} Einträge · privat gespeichert, nur Sie sehen sie, auf jedem Gerät` :
+    `${realEntries().length} Einträge · nur in diesem Browser gespeichert`;
+  const n = $("#notice"); n.replaceChildren();
+  if (showDemo()) n.append(h("div",{class:"notice"},
+    h("span",{}, h("b",{},"Beispielwoche. "), "So sieht Ihr Kalender aus. Fotografieren Sie eine Seite Ihres Papierkalenders oder tippen Sie oben den ersten Termin ein."),
+    h("button",{class:"btn primary", onclick: openScan},"Erste Seite scannen"),
+    h("button",{class:"btn", onclick: () => { state.demoOff = true; ls.set("kladde.demoOff", true); render(); }},"Beispiele ausblenden")));
+  const v = $("#view"), focusId = document.activeElement && document.activeElement.id;
+  v.replaceChildren(state.view==="woche" ? renderWeek() : renderList());
+  if (focusId==="weekNote") { const t = $("#weekNote"); t && t.focus(); }
+}
+
+/* ---------- editor ---------- */
+let editing = null;
+function openEditor(e){
+  editing = e.id ? e : null;
+  $("#edTitle").textContent = editing ? "Eintrag bearbeiten" : "Neuer Eintrag";
+  $("#edT").value = e.title || ""; $("#edD").value = e.date || ymd(today());
+  $("#edS").value = e.time || ""; $("#edE").value = e.end || "";
+  $("#edK").value = e.kind || "termin"; $("#edY").checked = !!e.yearly; $("#edDone").checked = !!e.done;
+  const del = $("#edDel"); del.hidden = !editing; del.textContent = "Löschen"; del.dataset.arm = "";
+  $("#edDlg").showModal(); setTimeout(() => $("#edT").focus(), 30);
+}
+$("#edForm").addEventListener("submit", ev => {
+  ev.preventDefault();
+  const title = $("#edT").value.trim(); if (!title) return;
+  const k = $("#edK").value;
+  store.put([{ ...(editing||{}), id: editing ? editing.id : newId(), title, date: $("#edD").value, time: $("#edS").value, end: $("#edE").value,
+    kind: k, yearly: $("#edY").checked || (!editing && k==="geburtstag"), done: $("#edDone").checked, unsicher:false }]);
+  $("#edDlg").close(); toast(editing ? "Gespeichert." : "Eingetragen.");
+});
+$("#edK").addEventListener("change", () => { if ($("#edK").value==="geburtstag") $("#edY").checked = true; });
+$("#edCancel").onclick = () => $("#edDlg").close();
+$("#edDel").onclick = () => {
+  const b = $("#edDel");
+  if (!b.dataset.arm){ b.dataset.arm = "1"; b.textContent = "Wirklich löschen?"; return; }
+  store.del(editing.id); $("#edDlg").close(); toast("Gelöscht.");
+};
+
+/* ---------- quick entry ---------- */
+$("#qIn").addEventListener("input", () => { const v = $("#qIn").value.trim(); $("#qPrev").textContent = v ? describe(parseQuick(v)) : ""; });
+$("#quick").addEventListener("submit", ev => {
+  ev.preventDefault(); const v = $("#qIn").value.trim(); if (!v) return;
+  const p = parseQuick(v); if (!p.title){ $("#qPrev").textContent = "Bitte noch kurz schreiben, worum es geht."; return; }
+  store.put([{...p, id:newId()}]);
+  const d = fromYmd(p.date); state.weekStart = mondayOf(d); state.view = "woche";
+  $("#qIn").value = ""; $("#qPrev").textContent = ""; toast(`Eingetragen: ${TK[(d.getDay()+6)%7]} ${fmt(d)}, ${p.title}`);
+});
+
+/* ---------- scan via Claude ---------- */
+let sampleFn = null, imgLimits = null, scanFiles = [], scanCtl = null, review = [], scanMode = "foto";
+function setScanMode(m){
+  scanMode = m; $("#tFoto").setAttribute("aria-pressed", m==="foto"); $("#tText").setAttribute("aria-pressed", m==="text");
+  $("#paneFoto").hidden = m!=="foto"; $("#paneText").hidden = m!=="text"; updateScanAvail();
+}
+function updateScanAvail(){
+  const st = $("#scStatus"); st.classList.remove("err");
+  if (scanMode==="foto" && !(sampleFn && imgLimits)){ st.textContent = "Das Auslesen von Fotos ist in dieser Ansicht nicht verfügbar. Öffnen Sie Kladde in claude.ai oder der Claude-App, oder nutzen Sie „Text abtippen“."; $("#scGo").disabled = true; }
+  else { st.textContent = scanMode==="text" && !sampleFn ? "Ohne Claude wird der Text Zeile für Zeile erkannt (z. B. „Di 19 Uhr Elternabend“)." : ""; $("#scGo").disabled = false; }
+}
+function openScan(){
+  $("#scHint").value = ymd(state.weekStart); review = []; $("#scReview").replaceChildren(); $("#scTake").hidden = true;
+  updateScanAvail(); $("#scDlg").showModal();
+}
+function addFiles(fl){
+  const max = imgLimits ? imgLimits.maxCount : 4;
+  scanFiles = [...scanFiles, ...[...fl].filter(f => f.type.startsWith("image/"))].slice(-max);
+  const th = $("#thumbs"); th.replaceChildren(...scanFiles.map(f => h("img",{src: URL.createObjectURL(f), alt:"Kalenderseite"})));
+}
+$("#camIn").onchange = e => { addFiles(e.target.files); e.target.value=""; };
+$("#fileIn").onchange = e => { addFiles(e.target.files); e.target.value=""; };
+$("#tFoto").onclick = () => setScanMode("foto"); $("#tText").onclick = () => setScanMode("text");
+$("#scanBtn").onclick = openScan;
+$("#scClose").onclick = () => { scanCtl && scanCtl.abort(); $("#scDlg").close(); };
+$("#scStop").onclick = () => scanCtl && scanCtl.abort();
+
+function scanPrompt(hint, text){
+  const d = fromYmd(hint), m = mondayOf(d), {w,y} = isoWeek(addDays(m,3));
+  return [
+    "Du hilfst einer Person in Deutschland beim Umstieg von ihrem Papier-Terminkalender auf eine Kalender-App.",
+    text ? "Der Text unten wurde aus dem Papierkalender abgetippt oder kopiert." :
+      "Die Bilder zeigen Seiten aus dem Papierkalender (z. B. Wochenansicht \"1 Woche auf 2 Seiten\", Tagesseite oder Monatsübersicht). Lies jede Handschrift so gut wie möglich.",
+    "Erfasse JEDEN Eintrag. Gedrucktes wie Wochentagsnamen, Datumszahlen, Feiertage, Mondphasen, Kalenderwochen, Sprüche oder Werbung sind KEINE Einträge.",
+    `Datumshinweis: Ungefähr KW ${w}/${y}, Montag dieser Woche ist der ${fmtY(m)}. Auf der Seite gedruckte Daten haben Vorrang. Fehlt das Jahr, nimm das passende Jahr zum Hinweis.`,
+    "Antworte NUR mit einem JSON-Array, ein Objekt pro Eintrag:",
+    '{"date":"YYYY-MM-DD","time":"HH:MM" oder "","end":"HH:MM" oder "","title":"Text wie geschrieben","kind":"termin"|"aufgabe"|"geburtstag"|"notiz","done":true|false,"unsicher":true|false}',
+    "Regeln: \"14 h\", \"14.30\", \"9-10\" sind Uhrzeiten (time/end). Abgehakt oder durchgestrichen: done=true. \"Geb.\", \"Geburtstag\" oder eine gemalte Torte: kind=geburtstag. Kästchen, To-do oder Ausrufezeichen: kind=aufgabe. Freitext ohne Termincharakter: kind=notiz. Schwer lesbar: beste Lesung und unsicher=true. Abkürzungen nicht auflösen. Nichts gefunden: [].",
+    text ? "\nText:\n" + text.slice(0, 20000) : ""
+  ].join("\n");
+}
+function normalize(arr){
+  if (!Array.isArray(arr)) return [];
+  return arr.filter(x => x && typeof x==="object" && /^\d{4}-\d{2}-\d{2}$/.test(String(x.date)) && String(x.title||"").trim())
+    .slice(0, 300).map(x => ({ date:String(x.date), time: /^\d{1,2}:\d{2}$/.test(x.time||"") ? String(x.time).padStart(5,"0") : "",
+      end: /^\d{1,2}:\d{2}$/.test(x.end||"") ? String(x.end).padStart(5,"0") : "", title:String(x.title).trim().slice(0,300),
+      kind: KINDS[x.kind] ? x.kind : "termin", done: !!x.done, unsicher: !!x.unsicher }));
+}
+const ERR = {not_granted:"Sie haben Claude für diese Seite nicht erlaubt. Ohne Erlaubnis kann nichts ausgelesen werden.",
+  rate_limited:"Gerade zu viele Anfragen. Bitte in ein paar Minuten erneut versuchen.", image_rejected:"Dieses Bild konnte nicht gelesen werden. Bitte ein JPG- oder PNG-Foto nehmen.",
+  invalid_json:"Die Antwort war unvollständig. Bitte erneut auslesen, ggf. mit weniger Seiten.", refused:"Diese Bilder konnten nicht verarbeitet werden.",
+  session_expired:"Bitte bei Claude neu anmelden.", sampling_disabled:"Claude ist für dieses Konto nicht verfügbar.", images_unavailable:"Fotos können hier nicht gesendet werden. Nutzen Sie „Text abtippen“."};
+$("#scGo").onclick = async () => {
+  const st = $("#scStatus"); st.classList.remove("err");
+  const hint = $("#scHint").value || ymd(state.weekStart);
+  const text = $("#scText").value.trim();
+  if (scanMode==="foto" && !scanFiles.length){ st.textContent = "Bitte zuerst ein Foto aufnehmen oder wählen."; return; }
+  if (scanMode==="text" && !text){ st.textContent = "Bitte Text eingeben."; return; }
+  if (scanMode==="text" && !sampleFn){
+    const saveWs = state.weekStart; state.weekStart = mondayOf(fromYmd(hint));
+    const rows = text.split(/\n+/).map(l => l.trim()).filter(Boolean).map(l => ({...parseQuick(l), unsicher:false}));
+    state.weekStart = saveWs; showReview(rows.filter(r => r.title)); return;
+  }
+  scanCtl = new AbortController(); $("#scGo").disabled = true; $("#scStop").hidden = false;
+  st.textContent = scanMode==="foto" ? "Claude liest Ihre Seite … das dauert meist 20–60 Sekunden." : "Claude liest Ihren Text …";
+  try{
+    const opts = { signal: scanCtl.signal, onText: () => { st.textContent = "Einträge werden erkannt …"; } };
+    if (scanMode==="foto") opts.images = scanFiles; else opts.modelTier = "quick";
+    const res = await sampleFn.json(scanPrompt(hint, scanMode==="text" ? text : ""), opts);
+    const rows = normalize(res);
+    st.textContent = rows.length ? `${rows.length} Einträge erkannt. Bitte prüfen, gelb markierte sind unsicher.` : "Keine Einträge erkannt. Ist die Seite scharf und ganz im Bild?";
+    showReview(rows);
+  }catch(e){
+    if (e && e.code==="cancelled"){ st.textContent = "Abgebrochen."; }
+    else { st.classList.add("err"); st.textContent = (e && ERR[e.code]) || "Das Auslesen hat nicht geklappt. Bitte erneut versuchen."; }
+  }finally{ $("#scGo").disabled = false; $("#scStop").hidden = true; scanCtl = null; }
+};
+function showReview(rows){
+  const keys = new Set(realEntries().map(e => e.date + "|" + e.title.toLowerCase()));
+  review = rows.map(r => ({...r, take: !keys.has(r.date+"|"+r.title.toLowerCase()), dup: keys.has(r.date+"|"+r.title.toLowerCase())}));
+  const tb = h("tbody");
+  review.forEach((r,i) => {
+    const inp = (type, key, cls) => { const x = h("input",{type, value:r[key]||"", "aria-label":key, class:cls}); x.oninput = () => r[key] = x.value; return x; };
+    const sel = h("select",{"aria-label":"Art"}, Object.entries(KINDS).map(([k,v]) => h("option",{value:k, selected: r.kind===k},v)));
+    sel.onchange = () => r.kind = sel.value;
+    const cb = h("input",{type:"checkbox", "aria-label":"übernehmen"}); cb.checked = r.take; cb.onchange = () => { r.take = cb.checked; updTake(); };
+    tb.append(h("tr",{class:[r.unsicher&&"u", r.dup&&"dup"].filter(Boolean).join(" ")||null},
+      h("td",{},cb), h("td",{class:"w-date"},inp("date","date")), h("td",{class:"w-time"},inp("time","time")), h("td",{class:"w-time"},inp("time","end")),
+      h("td",{}, inp("text","title"), r.dup ? h("small",{style:"color:var(--muted)"},"schon vorhanden") : null), h("td",{class:"w-kind"},sel)));
+  });
+  $("#scReview").replaceChildren(review.length ? h("div",{class:"tblwrap"}, h("table",{class:"rev"},
+    h("thead",{}, h("tr",{}, ["","Datum","Von","Bis","Eintrag","Art"].map(t => h("th",{},t)))), tb)) : "");
+  updTake();
+}
+function updTake(){ const n = review.filter(r => r.take).length; const b = $("#scTake"); b.hidden = !review.length; b.textContent = `${n} übernehmen`; b.disabled = !n; }
+$("#scTake").onclick = async () => {
+  const list = review.filter(r => r.take && r.title.trim() && /^\d{4}-\d{2}-\d{2}$/.test(r.date))
+    .map(r => ({...r, id:newId(), source:"scan", yearly: r.kind==="geburtstag"}));
+  if (!list.length) return;
+  $("#scDlg").close(); state.view = "woche";
+  state.weekStart = mondayOf(fromYmd(list.map(r=>r.date).sort()[0]));
+  scanFiles = []; $("#thumbs").replaceChildren(); $("#scText").value = ""; review = []; $("#scReview").replaceChildren();
+  await store.put(list); toast(`${list.length} Einträge übernommen.`);
+};
+
+/* ---------- export ---------- */
+let downloads = null;
+const exportable = () => realEntries().sort((a,b) => (a.date+a.time).localeCompare(b.date+b.time));
+function icsEsc(s){ return String(s).replace(/\\/g,"\\\\").replace(/;/g,"\\;").replace(/,/g,"\\,").replace(/\r?\n/g,"\\n"); }
+function fold(line){ let out = "", s = line; while (s.length > 74){ out += s.slice(0,74) + "\r\n "; s = s.slice(74); } return out + s; }
+function toICS(){
+  const now = new Date(), stamp = `${now.getUTCFullYear()}${pad(now.getUTCMonth()+1)}${pad(now.getUTCDate())}T${pad(now.getUTCHours())}${pad(now.getUTCMinutes())}00Z`;
+  const L = ["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Kladde//Wochenplaner//DE","CALSCALE:GREGORIAN","X-WR-CALNAME:Kladde"];
+  for (const e of exportable()){
+    const d = e.date.replace(/-/g,""), sum = (e.kind==="aufgabe" ? "Aufgabe: " : e.kind==="geburtstag" ? "Geburtstag: " : "") + e.title;
+    L.push("BEGIN:VEVENT", `UID:${e.id}@kladde`, `DTSTAMP:${stamp}`);
+    if (e.time){
+      let [H,M] = e.time.split(":").map(Number), en = e.end && e.end > e.time ? e.end : `${pad(Math.min(H+1,23))}:${pad(H+1>23?59:M)}`;
+      L.push(`DTSTART:${d}T${e.time.replace(":","")}00`, `DTEND:${d}T${en.replace(":","")}00`);
+    } else {
+      L.push(`DTSTART;VALUE=DATE:${d}`, `DTEND;VALUE=DATE:${ymd(addDays(fromYmd(e.date),1)).replace(/-/g,"")}`, "TRANSP:TRANSPARENT");
+    }
+    if (e.yearly) L.push("RRULE:FREQ=YEARLY");
+    L.push(fold("SUMMARY:" + icsEsc(sum)), fold("DESCRIPTION:" + icsEsc(`${KINDS[e.kind]}${e.done?" (erledigt)":""} · übernommen aus Kladde`)), "END:VEVENT");
+  }
+  L.push("END:VCALENDAR"); return L.join("\r\n") + "\r\n";
+}
+function toCSV(){
+  const q = v => `"${String(v).replace(/"/g,'""')}"`;
+  const us = d => `${pad(d.getMonth()+1)}/${pad(d.getDate())}/${d.getFullYear()}`;
+  const ampm = t => { let [H,M] = t.split(":").map(Number); const p = H>=12?"PM":"AM"; H = H%12 || 12; return `${H}:${pad(M)} ${p}`; };
+  const rows = [["Subject","Start Date","Start Time","End Date","End Time","All Day Event","Description"].map(q).join(",")];
+  const y0 = today().getFullYear();
+  for (const e of exportable()){
+    const base = fromYmd(e.date), years = e.yearly ? [0,1,2,3,4].map(i => Math.max(base.getFullYear(), y0) + i) : [base.getFullYear()];
+    for (const y of years){
+      const d = new Date(y, base.getMonth(), base.getDate());
+      const sum = (e.kind==="aufgabe" ? "Aufgabe: " : e.kind==="geburtstag" ? "Geburtstag: " : "") + e.title;
+      const end = e.time ? (e.end && e.end > e.time ? e.end : `${pad(Math.min(+e.time.slice(0,2)+1,23))}:${e.time.slice(3)}`) : "";
+      rows.push([sum, us(d), e.time ? ampm(e.time) : "", us(d), e.time ? ampm(end) : "", e.time ? "False" : "True", `${KINDS[e.kind]} · übernommen aus Kladde`].map(q).join(","));
+    }
+  }
+  return rows.join("\r\n") + "\r\n";
+}
+/* minimal ZIP (stored, no compression) so iPhone "Dateien" can unpack kladde.ics */
+const CRC = (() => { const t = new Uint32Array(256); for (let n=0;n<256;n++){ let c=n; for (let k=0;k<8;k++) c = c&1 ? 0xEDB88320^(c>>>1) : c>>>1; t[n]=c>>>0; } return t; })();
+const crc32 = b => { let c = 0xFFFFFFFF; for (let i=0;i<b.length;i++) c = CRC[(c^b[i])&255]^(c>>>8); return (c^0xFFFFFFFF)>>>0; };
+function zip(files){
+  const enc = new TextEncoder(), parts = [], central = []; let off = 0;
+  const now = new Date(), dt = ((now.getFullYear()-1980)<<9)|((now.getMonth()+1)<<5)|now.getDate(), tm = (now.getHours()<<11)|(now.getMinutes()<<5);
+  for (const f of files){
+    const name = enc.encode(f.name), data = enc.encode(f.text), crc = crc32(data);
+    const lh = new DataView(new ArrayBuffer(30));
+    [[0,0x04034b50,4],[4,20,2],[6,0x0800,2],[8,0,2],[10,tm,2],[12,dt,2],[14,crc,4],[18,data.length,4],[22,data.length,4],[26,name.length,2],[28,0,2]]
+      .forEach(([o,v,s]) => s===4 ? lh.setUint32(o,v,true) : lh.setUint16(o,v,true));
+    const ch = new DataView(new ArrayBuffer(46));
+    [[0,0x02014b50,4],[4,20,2],[6,20,2],[8,0x0800,2],[10,0,2],[12,tm,2],[14,dt,2],[16,crc,4],[20,data.length,4],[24,data.length,4],[28,name.length,2],[30,0,2],[32,0,2],[34,0,2],[36,0,2],[38,0,4],[42,off,4]]
+      .forEach(([o,v,s]) => s===4 ? ch.setUint32(o,v,true) : ch.setUint16(o,v,true));
+    parts.push(new Uint8Array(lh.buffer), name, data); central.push(new Uint8Array(ch.buffer), name);
+    off += 30 + name.length + data.length;
+  }
+  const cdSize = central.reduce((s,p) => s+p.length, 0), end = new DataView(new ArrayBuffer(22));
+  [[0,0x06054b50,4],[4,0,2],[6,0,2],[8,files.length,2],[10,files.length,2],[12,cdSize,4],[16,off,4],[20,0,2]]
+    .forEach(([o,v,s]) => s===4 ? end.setUint32(o,v,true) : end.setUint16(o,v,true));
+  return new Blob([...parts, ...central, new Uint8Array(end.buffer)], {type:"application/zip"});
+}
+function backup(){ return JSON.stringify({app:"kladde", version:1, exportiert: new Date().toISOString(), eintraege:[...state.entries.values()].map(clean)}, null, 1); }
+const stamp = () => ymd(today());
+function showText(txt){ const ta = $("#exTxt"); ta.value = txt; ta.hidden = false; ta.focus(); ta.select(); }
+document.querySelectorAll("[data-save]").forEach(b => b.addEventListener("click", async () => {
+  const kind = b.dataset.save, st = $("#exStatus"); st.classList.remove("err");
+  if (!exportable().length && kind!=="json"){ st.textContent = "Noch keine eigenen Einträge zum Exportieren."; return; }
+  const file = kind==="zip" ? {filename:`kladde-${stamp()}.zip`, data: zip([{name:"kladde.ics", text:toICS()},{name:"kladde-google.csv", text:toCSV()}])}
+    : kind==="csv" ? {filename:`kladde-google-${stamp()}.csv`, data: toCSV()} : {filename:`kladde-sicherung-${stamp()}.json`, data: backup()};
+  if (!downloads){ if (kind==="zip"){ st.textContent = "Speichern ist hier nicht möglich. Kopieren Sie den ICS-Text unten in eine Datei „kladde.ics“."; showText(toICS()); } else { st.textContent = "Speichern ist hier nicht möglich. Text unten kopieren:"; showText(typeof file.data==="string" ? file.data : ""); } return; }
+  try{ const r = await downloads.save(file); st.textContent = r.status==="saved" ? `Gespeichert: ${file.filename}` : "Übergeben."; }
+  catch(e){ if (e && e.code==="declined"){ st.textContent = "Nicht gespeichert."; return; }
+    if (e && e.code==="host_unavailable"){ st.textContent = "Diese App kann keine Dateien speichern. Bitte Kladde im Browser öffnen."; return; }
+    st.classList.add("err"); st.textContent = "Speichern hat nicht geklappt. Text unten kopieren:"; showText(kind==="json" ? backup() : kind==="csv" ? toCSV() : toICS()); }
+}));
+document.querySelector("[data-copy]").addEventListener("click", () => {
+  const txt = toICS(), st = $("#exStatus");
+  if (!exportable().length){ st.textContent = "Noch keine eigenen Einträge zum Exportieren."; return; }
+  try{ navigator.clipboard.writeText(txt).then(() => st.textContent = "ICS-Text kopiert.", () => { showText(txt); st.textContent = "Bitte den markierten Text kopieren."; }); }
+  catch{ showText(txt); st.textContent = "Bitte den markierten Text kopieren."; }
+});
+$("#impIn").onchange = async ev => {
+  const f = ev.target.files[0]; ev.target.value = ""; if (!f) return; const st = $("#exStatus");
+  try{
+    const j = JSON.parse(await f.text()); const arr = Array.isArray(j) ? j : j.eintraege;
+    const list = (Array.isArray(arr)?arr:[]).filter(e => e && e.id && /^\d{4}-\d{2}-\d{2}$/.test(String(e.date)) && typeof e.title==="string" && !state.entries.has(String(e.id)));
+    await store.put(list); st.textContent = `${list.length} Einträge aus der Sicherung geladen.`;
+  }catch{ st.classList.add("err"); st.textContent = "Diese Datei ist keine Kladde-Sicherung."; }
+};
+$("#expBtn").onclick = () => { $("#exTxt").hidden = true; $("#exStatus").textContent = ""; $("#exDlg").showModal(); };
+$("#exClose").onclick = () => $("#exDlg").close();
+
+/* ---------- navigation ---------- */
+const shift = n => { state.weekStart = addDays(state.weekStart, 7*n); render(); };
+$("#prev").onclick = () => shift(-1); $("#next").onclick = () => shift(1);
+$("#todayBtn").onclick = () => { state.weekStart = mondayOf(today()); render(); };
+$("#vWeek").onclick = () => { state.view = "woche"; render(); };
+$("#vList").onclick = () => { state.view = "liste"; render(); };
+const landSel = $("#land");
+LAENDER.forEach(([k,v]) => landSel.append(h("option",{value:k, selected: k===state.land}, k==="DE" ? "Feiertage: bundesweit" : v)));
+landSel.onchange = () => { state.land = landSel.value; ls.set("kladde.land", state.land); render(); };
+document.addEventListener("keydown", e => {
+  if (e.target.closest("input,textarea,select,dialog") || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key==="ArrowLeft") shift(-1); else if (e.key==="ArrowRight") shift(1);
+});
+let tx = null, ty = 0;
+$("#view").addEventListener("touchstart", e => { if (e.touches.length===1){ tx = e.touches[0].clientX; ty = e.touches[0].clientY; } }, {passive:true});
+$("#view").addEventListener("touchend", e => {
+  if (tx==null || state.view!=="woche") return; const dx = e.changedTouches[0].clientX - tx, dy = e.changedTouches[0].clientY - ty; tx = null;
+  if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy)*1.6) shift(dx < 0 ? 1 : -1);
+}, {passive:true});
+
+/* ---------- start ---------- */
+render();
+store.init();
+(async () => {
+  if (!(window.claude && typeof window.claude.use==="function")) { updateScanAvail(); return; }
+  const [s, dl] = await Promise.all([window.claude.use("sample").catch(()=>null), window.claude.use("downloads").catch(()=>null)]);
+  sampleFn = s; downloads = dl;
+  if (s){ const lim = await s.limits().catch(() => null); imgLimits = lim && lim.images ? lim.images : null; if (imgLimits) $("#fileIn").accept = $("#camIn").accept = imgLimits.mediaTypes.join(","); }
+  updateScanAvail();
+})();
+})();
+</script>

@@ -1,0 +1,8 @@
+Third-party components bundled in www/vendor
+
+- tesseract.js Apache-2.0 7.0.0
+- tesseract.js-core Apache-2.0 7.0.0
+- @fontsource/barlow-condensed OFL-1.1 5.3.0
+- @fontsource/source-sans-3 OFL-1.1 5.3.1
+- @fontsource/ibm-plex-mono OFL-1.1 5.3.0
+- deu.traineddata (tesseract-ocr/tessdata_fast, Apache-2.0) via @tesseract.js-data/deu
